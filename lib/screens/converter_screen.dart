@@ -19,6 +19,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
   String _resultText = '';
 
   Map<String, dynamic>? _latestRates;
+  DateTime? _lastUpdated;
 
   @override
   void initState() {
@@ -66,6 +67,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
     setState(() {
       _resultText =
           '${amount.toStringAsFixed(2)} $_fromCurrency = ${result.toStringAsFixed(2)} $_toCurrency';
+      _lastUpdated = DateTime.now();
     });
   }
 
@@ -80,8 +82,22 @@ class _ConverterScreenState extends State<ConverterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = Color(0xFF1565C0); // Example primary color
+    final bgColor = Color(0xFFF7F9FB); // Off-white background
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Konverter Mata Uang')),
+      backgroundColor: bgColor,
+      appBar: AppBar(
+        title: const Text('Konverter Mata Uang'),
+        backgroundColor: primaryColor,
+        elevation: 0,
+        centerTitle: true,
+        titleTextStyle: const TextStyle(
+          fontFamily: 'MyCustomFont',
+          fontWeight: FontWeight.bold,
+          fontSize: 22,
+        ),
+      ),
       drawer: const AppDrawer(),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _ratesFuture,
@@ -102,80 +118,174 @@ class _ConverterScreenState extends State<ConverterScreen> {
               _toCurrency = currencies.first;
             }
 
-            return Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _amountController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Jumlah yang akan dikonversi',
-                    ),
-                    onChanged: (_) => _performConversion(),
+            // Calculate exchange rate for info display
+            final double? fromRate = (_latestRates![_fromCurrency] as num?)?.toDouble();
+            final double? toRate = (_latestRates![_toCurrency] as num?)?.toDouble();
+            double? exchangeRate;
+            if (fromRate != null && toRate != null) {
+              exchangeRate = toRate / fromRate;
+            }
+
+            return Center(
+              child: SingleChildScrollView(
+                child: Card(
+                  elevation: 8,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
                   ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          value: _fromCurrency,
-                          items: currencies
-                              .map(
-                                (code) => DropdownMenuItem<String>(
-                                  value: code,
-                                  child: Text(code),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value == null) return;
-                            setState(() {
-                              _fromCurrency = value;
-                            });
-                            _performConversion();
-                          },
+                  margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                  child: Padding(
+                    padding: const EdgeInsets.all(28.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Currency Converter',
+                          style: TextStyle(
+                            fontFamily: 'MyCustomFont',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 26,
+                            color: primaryColor,
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.swap_vert),
-                        onPressed: _swapCurrencies,
-                      ),
-                      Expanded(
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          value: _toCurrency,
-                          items: currencies
-                              .map(
-                                (code) => DropdownMenuItem<String>(
-                                  value: code,
-                                  child: Text(code),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value == null) return;
-                            setState(() {
-                              _toCurrency = value;
-                            });
-                            _performConversion();
-                          },
+                        const SizedBox(height: 24),
+                        TextField(
+                          controller: _amountController,
+                          keyboardType: TextInputType.numberWithOptions(decimal: true),
+                          style: const TextStyle(
+                            fontFamily: 'MyCustomFont',
+                            fontSize: 18,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'Jumlah yang akan dikonversi',
+                            labelStyle: const TextStyle(fontFamily: 'MyCustomFont'),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: primaryColor, width: 2),
+                            ),
+                            prefixIcon: Icon(Icons.attach_money, color: primaryColor),
+                          ),
+                          onChanged: (_) => _performConversion(),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 30),
-                  Center(
-                    child: Text(
-                      _resultText,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                      textAlign: TextAlign.center,
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: _fromCurrency,
+                                items: currencies
+                                    .map(
+                                      (code) => DropdownMenuItem<String>(
+                                        value: code,
+                                        child: Text(
+                                          code,
+                                          style: const TextStyle(fontFamily: 'MyCustomFont'),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _fromCurrency = value;
+                                  });
+                                  _performConversion();
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'Dari',
+                                  labelStyle: const TextStyle(fontFamily: 'MyCustomFont'),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                style: const TextStyle(fontFamily: 'MyCustomFont', fontSize: 16),
+                                iconEnabledColor: primaryColor,
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                              child: IconButton(
+                                icon: Icon(Icons.swap_horiz, color: primaryColor, size: 28),
+                                onPressed: _swapCurrencies,
+                                tooltip: 'Tukar mata uang',
+                                splashRadius: 24,
+                              ),
+                            ),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: _toCurrency,
+                                items: currencies
+                                    .map(
+                                      (code) => DropdownMenuItem<String>(
+                                        value: code,
+                                        child: Text(
+                                          code,
+                                          style: const TextStyle(fontFamily: 'MyCustomFont'),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _toCurrency = value;
+                                  });
+                                  _performConversion();
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'Ke',
+                                  labelStyle: const TextStyle(fontFamily: 'MyCustomFont'),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                style: const TextStyle(fontFamily: 'MyCustomFont', fontSize: 16),
+                                iconEnabledColor: primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 32),
+                        Text(
+                          _resultText.isEmpty ? 'Masukkan jumlah' : _resultText,
+                          style: TextStyle(
+                            fontFamily: 'MyCustomFont',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 28,
+                            color: primaryColor,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        if (exchangeRate != null)
+                          Column(
+                            children: [
+                              Text(
+                                '1 $_fromCurrency = ${exchangeRate.toStringAsFixed(4)} $_toCurrency',
+                                style: const TextStyle(
+                                  fontFamily: 'MyCustomFont',
+                                  fontSize: 16,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Last Updated: ${_lastUpdated != null ? "${_lastUpdated!.hour.toString().padLeft(2, '0')}:${_lastUpdated!.minute.toString().padLeft(2, '0')}" : "-"}',
+                                style: const TextStyle(
+                                  fontFamily: 'MyCustomFont',
+                                  fontSize: 13,
+                                  color: Colors.black38,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             );
           }

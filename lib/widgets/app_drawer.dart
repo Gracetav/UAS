@@ -12,19 +12,28 @@ class AppDrawer extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          const UserAccountsDrawerHeader(
-            accountName: Text('Afrizal Dwi Handika'),
-            accountEmail: Text('Kelas: XII RPL 2'),
-            currentAccountPicture: CircleAvatar(
-              backgroundColor: Colors.white,
-              child: Text('A', style: TextStyle(fontSize: 40.0)),
-            ),
-            otherAccountsPictures: [
-              Tooltip(
-                message: 'Gender: Laki Laki',
-                child: Icon(Icons.male, color: Colors.white),
-              ),
-            ],
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) {
+              final user = auth.user;
+              return UserAccountsDrawerHeader(
+                accountName: Text(user?.name ?? '-'),
+                accountEmail: Text(user != null ? 'Kelas: ${user.kelas}' : '-'),
+                currentAccountPicture: CircleAvatar(
+                  backgroundColor: Colors.white,
+                  child: Text(
+                    user != null && user.name.isNotEmpty ? user.name[0].toUpperCase() : '-',
+                    style: const TextStyle(fontSize: 40.0),
+                  ),
+                ),
+                // Gender bisa diatur jika ada field gender di user
+                otherAccountsPictures: const [
+                  Tooltip(
+                    message: 'Profile',
+                    child: Icon(Icons.person, color: Colors.white),
+                  ),
+                ],
+              );
+            },
           ),
           const Divider(),
           ListTile(
